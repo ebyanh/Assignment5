@@ -1,7 +1,16 @@
+
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
+const fs = require('fs');
 
-const dbPath = path.join(__dirname, 'recipes.db');
+// Store the database inside the persistent Docker volume
+const dataDir = path.join(__dirname, 'data');
+
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+const dbPath = path.join(dataDir, 'recipes.db');
 const db = new sqlite3.Database(dbPath);
 
 db.serialize(() => {
@@ -21,9 +30,10 @@ db.serialize(() => {
       console.error('Error checking recipes count:', err);
       return;
     }
-    
+
     if (row.count === 0) {
       console.log('Adding sample recipes...');
+
       const sampleRecipes = [
         {
           name: 'Classic Chocolate Chip Cookies',
@@ -39,10 +49,14 @@ db.serialize(() => {
         }
       ];
 
-      const stmt = db.prepare("INSERT INTO recipes (name, ingredients, instructions, cookTime) VALUES (?, ?, ?, ?)");
+      const stmt = db.prepare(
+        "INSERT INTO recipes (name, ingredients, instructions, cookTime) VALUES (?, ?, ?, ?)"
+      );
+
       sampleRecipes.forEach(recipe => {
         stmt.run(recipe.name, recipe.ingredients, recipe.instructions, recipe.cookTime);
       });
+
       stmt.finalize();
     }
   });
